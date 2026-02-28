@@ -1,16 +1,68 @@
-from ml_model import Predictor  # Optional ML
+from model import Predictor
+from logger import get_logger
+
+logger = get_logger(__name__)
 
 
 class StrategyEngine:
     def __init__(self):
-        self.predictor = Predictor()  # RL model
+        self.predictor = Predictor()
 
-    def generate_signal(self, features_df):
-        rsi = features_df['rsi'].iloc[-1]
-        ema_signal = 1 if features_df['ema_fast'].iloc[-1] > features_df['ema_slow'].iloc[-1] else -1
-        bb_signal = 1 if features_df['close'].iloc[-1] < features_df['bb_lower'].iloc[-1] else -1 if \
-        features_df['close'].iloc[-1] > features_df['bb_upper'].iloc[-1] else 0
-        ml_signal = self.predictor.predict(features_df)  # e.g., 1 buy, -1 sell, 0 hold
+    def generate_signal(self, df) -> int:
+        """
+        Combine rule-based signals with ML prediction.
+        Returns: 1=BUY, -1=SELL, 0=HOLD
+        """
+        if df.empty or len(df) < 2:
+            return 0
 
-        signal = (ema_signal + bb_signal + ml_signal) / 3  # Ensemble
-        return 1 if signal > 0.5 else -1 if signal < -0.5 else 0
+        latest = df.iloc[-1]
+
+        # --- Rule 1: EMA crossover ---
+        ema_signal = 1 if latest['ema_fast'] > latest['ema_slow'] else -1
+
+        # --- Rule 2: RSI filter ---
+        rsi = latest['rsi']
+        if rsi > 70:
+            rsi_signal = -1   # overbought → sell
+        elif rsi < 30:
+            rsi_signal = 1    # oversold → buy
+        else:
+            rsi_signal = 0
+
+        # --- Rule 3: Bollinger Bands ---
+        close = latest['close']
+        if close < latest['bb_lower']:
+            bb_signal = 1
+        elif close > latest['bb_upper']:
+            bb_signal = -1
+        else:
+            bb_signal = 0
+
+        # --- Rule 4: MACD ---
+        macd_signal = 1 if latest['macd'] > latest['macd_signal'] else -1
+
+        # --- ML Prediction ---
+        ml_signal = self.predictor.predict(df)
+
+        # --- Ensemble Vote (weighted) ---
+        score = (
+            ema_signal   * 0.25 +
+            rsi_signal   * 0.20 +
+            bb_signal    * 0.15 +
+            macd_signal  * 0.15 +
+            ml_signal    * 0.25
+        )
+
+        if score > 0.3:
+            signal = 1
+        elif score < -0.3:
+            signal = -1
+        else:
+            signal = 0
+
+        logger.debug(
+            f"Signal={signal} | EMA={ema_signal} RSI={rsi_signal} "
+            f"BB={bb_signal} MACD={macd_signal} ML={ml_signal} score={score:.2f}"
+        )
+        return signal
