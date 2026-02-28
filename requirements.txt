@@ -1,0 +1,10 @@
+MetaTrader5==5.0.45
+pandas==2.2.2
+numpy==1.23.5
+vectorbt==0.26.2
+scikit-learn==1.5.1
+stable-baselines3==2.4.0
+python-dotenv==1.0.1
+requests==2.32.3
+schedule==1.2.2
+pytz==2024.1
