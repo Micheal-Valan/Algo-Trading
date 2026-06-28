@@ -4,7 +4,7 @@ from mt5_connector import MT5Connector
 from data_manager import DataManager
 from strategy_engine import StrategyEngine
 from risk_manager import RiskManager
-from config import SYMBOLS
+from app.config import SYMBOLS
 from logger import get_logger
 
 logger = get_logger(__name__)
